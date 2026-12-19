@@ -1,6 +1,6 @@
 // 마음 파도 서비스 워커: 인터넷이 끊겨도 앱이 열리도록 캐시
 // 앱을 고칠 때마다 VERSION을 올려야 폰에 새 버전이 반영돼.
-const VERSION = 'maumpado-v4';
+const VERSION = 'maumpado-v6';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
