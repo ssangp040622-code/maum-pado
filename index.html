@@ -354,7 +354,7 @@ QUICK_FLOWS.weekly = { e:'🌳', title:'일주일 돌아보기', color:C.gold, b
      choices:[
       {label:'📅 일정에 7일 할 일로 넣기', act:()=>{
         const r = saveWeekReview();
-        if(r.goal){ const t0 = ymd(new Date()); dbSet('events',[...dbGet('events',[]),{id:Date.now(),title:r.goal,type:'task',date:t0,allDay:true,start:'',end:'',color:'gold',memo:'일주일 돌아보기에서 정한 목표',rep:{freq:'daily',interval:1,days:[],until:addDays(t0,6)},skip:[],done:{}}]); calSel=t0; calCursor=t0.slice(0,7)+'-01'; goTab('cal'); }
+        if(r.goal){ const t0 = ymd(new Date()); putEvent({id:newEvId(),shared:false,who:'koo',title:r.goal,type:'task',date:t0,allDay:true,start:'',end:'',color:'gold',memo:'일주일 돌아보기에서 정한 목표',rep:{freq:'daily',interval:1,days:[],until:addDays(t0,6)},skip:[],done:{}}); calSel=t0; calCursor=t0.slice(0,7)+'-01'; goTab('cal'); }
         else if(current && current.refresh) current.refresh();
       }},
       {label:'끝내기', act:()=>{ saveWeekReview(); if(current && current.refresh) current.refresh(); }},
@@ -674,6 +674,7 @@ function NowTab(goTab){
     {e:'😰',label:'불안해서 미치겠어',sub:'뇌를 현재로 데려오기',color:C.lav,bg:C.lavBg,act:()=>openFlow(QUICK_FLOWS.panic)},
   ];
   const CARE = [
+    {e:'📅',label:'약속·시간 때문에 서운해',sub:'상황별로 사실이랑 상상 나누기',color:C.blue,bg:C.blueBg,act:()=>goTab('why')},
     {e:'🫂',label:'내 편이 아무도 없는 것 같아',sub:'가려진 기억 하나 꺼내기',color:C.teal,bg:C.tealBg,act:()=>openFlow(QUICK_FLOWS.alone)},
     {e:'🗣️',label:'아무도 내 말을 안 들어줘',sub:'한 사람에게 한 문장으로',color:C.lav,bg:C.lavBg,act:()=>openFlow(QUICK_FLOWS.unheard)},
     {e:'😢',label:'그냥 너무 아파',sub:'아기아기코오 안아주기',color:C.teal,bg:C.tealBg,act:()=>openFlow(QUICK_FLOWS.hurt)},
@@ -1134,8 +1135,25 @@ function flashForm(onDone){
 /* ═══════ 탭 2: 왜 이럴까 ═══════ */
 function WhyTab(goTab){
   const wrap = $('div',{cls:'scr',style:{padding:'18px 18px 24px'}});
-  wrap.appendChild($('h2',{cls:'disp',style:{color:C.ink,fontSize:'21px',margin:'0 0 3px'},text:'왜 이럴까'}));
-  wrap.appendChild($('p',{style:{color:C.sub,fontSize:'13px',margin:'0 0 14px'},text:'이해하는 순간, 증상은 절반의 힘을 잃어'}));
+  wrap.appendChild($('h2',{cls:'disp',style:{color:C.ink,fontSize:'21px',margin:'0 0 3px'},text:'이럴 땐'}));
+  wrap.appendChild($('p',{style:{color:C.sub,fontSize:'13px',lineHeight:'1.6',margin:'0 0 14px'},text:'이런 일이 있었어? 화나고 억울하게 느껴져도 괜찮아. 일단 안아주고, 사실이랑 상상을 같이 나눠보자.'}));
+  let lastCat = '';
+  SITUATIONS.forEach(x=>{
+    if(x.cat!==lastCat){ lastCat = x.cat; wrap.appendChild($('p',{style:{color:C.blue,fontSize:'12px',fontWeight:'700',margin:'4px 2px 8px'},text:x.cat})); }
+    wrap.appendChild($('button',{cls:'btn',style:{width:'100%',background:C.blueBg,border:'none',borderRadius:'16px',padding:'14px 16px',display:'flex',alignItems:'center',gap:'12px',cursor:'pointer',textAlign:'left',marginBottom:'8px'},
+      onClick:()=>openFlow(QUICK_FLOWS['sit_'+x.id])},[
+      $('span',{style:{fontSize:'24px',flexShrink:'0'},text:x.e}),
+      $('div',{style:{flex:'1'}},[
+        $('div',{style:{fontSize:'14.5px',fontWeight:'700',color:C.ink,lineHeight:'1.45'},text:x.title}),
+        $('div',{style:{fontSize:'11.5px',color:C.blue,marginTop:'2px',fontWeight:'600'},text:x.sub+' →'}),
+      ]),
+    ]));
+  });
+  const th = dbGet('thoughts',[]);
+  if(th.length) wrap.appendChild($('p',{style:{color:C.sub,fontSize:'11.5px',lineHeight:'1.6',margin:'4px 2px 0'},text:`💭 지금까지 적은 생각 ${th.length}개. 적을수록 생각이 "사실"이 아니라 "생각"으로 보여.`}));
+  wrap.appendChild($('p',{style:{color:C.sub,fontSize:'11.5px',margin:'6px 2px 22px'},text:'연락·다른 사람·싸움 뒤 상황도 차례로 추가할 거야.'}));
+  wrap.appendChild($('p',{style:{color:C.lav,fontSize:'12px',fontWeight:'700',margin:'0 2px 3px'},text:'💡 왜 이럴까 (마음 설명서)'}));
+  wrap.appendChild($('p',{style:{color:C.sub,fontSize:'12.5px',margin:'0 2px 12px'},text:'이해하는 순간, 증상은 절반의 힘을 잃어'}));
 
   let open = null;
   const list = $('div',{style:{display:'flex',flexDirection:'column',gap:'9px',marginBottom:'22px'}});
@@ -1682,6 +1700,13 @@ function LoverPage(goTab){
     }
     wrap.appendChild(pick);
 
+    /* 같이 쓰는 일정 */
+    const sc = $('div',{style:{background:C.blueBg,borderRadius:'17px',padding:'15px 16px',marginBottom:'11px'}});
+    sc.appendChild($('p',{style:{color:C.ink,fontSize:'14.5px',fontWeight:'700',margin:'0 0 2px'},text:'📅 같이 쓰는 일정'}));
+    sc.appendChild($('p',{style:{color:C.sub,fontSize:'12px',lineHeight:'1.6',margin:'0 0 10px'},text: syncCfg() ? '내 일정(회식, 야근, 늦게 끝나는 날)이랑 "끝나고 몇 시에 연락할게"를 적어두면, 아기코오가 불안할 때 상상 대신 이걸 봐. 그게 제일 큰 안심이야.' : '아기코오 폰에서 "연결 링크"를 받아서 이 폰에서 열면, 둘이 같은 일정을 실시간으로 같이 써.'}));
+    sc.appendChild($('button',{cls:'btn',style:{width:'100%',padding:'11px',background:C.blue,border:'none',borderRadius:'11px',color:'white',fontWeight:'700',fontSize:'13px',cursor:'pointer'},text: syncCfg()?'일정 열기':'일정 탭에서 연결하기',onClick:()=>goTab('cal')}));
+    wrap.appendChild(sc);
+
     /* 우리 둘의 약속 (같이 정하고 같이 보는) */
     wrap.appendChild(PromiseCard(render));
 
@@ -1771,6 +1796,109 @@ const evBg = k=>C[k+'Bg']||C.sand;
 const REP_LABEL = {none:'반복 안 함',daily:'매일',weekdays:'평일 (월~금)',weekly:'매주',monthly:'매월',yearly:'매년'};
 const fmtDay = s=>{ const d=parseYmd(s); return `${d.getMonth()+1}월 ${d.getDate()}일 (${DOW[d.getDay()]})`; };
 
+/* ═══════ 일정 저장: 내 일정(이 폰) + 같이 보는 일정(두 폰 동기화) ═══════ */
+const newEvId = ()=>'e'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+function allEvents(){ return [...dbGet('events',[]), ...Object.values(dbGet('sharedEvents',{}))]; }
+function findEvent(id){ return allEvents().find(x=>String(x.id)===String(id)); }
+function putEvent(ev){
+  if(ev.shared && syncCfg()){
+    const m = Object.assign({}, dbGet('sharedEvents',{})); m[String(ev.id)] = ev; dbSet('sharedEvents', m);
+    syncQueue({id:String(ev.id), ev});
+  } else {
+    ev.shared = false;
+    dbSet('events', [...dbGet('events',[]).filter(x=>String(x.id)!==String(ev.id)), ev]);
+  }
+}
+function dropEvent(ev){
+  if(ev.shared){
+    const m = Object.assign({}, dbGet('sharedEvents',{})); delete m[String(ev.id)]; dbSet('sharedEvents', m);
+    if(syncCfg()) syncQueue({id:String(ev.id), del:true});
+  } else dbSet('events', dbGet('events',[]).filter(x=>String(x.id)!==String(ev.id)));
+}
+
+/* 동기화: Firebase Realtime Database의 REST 주소 하나로 (SDK 없이). 방 코드를 아는 폰끼리만 같은 일정을 봐 */
+const syncCfg = ()=>dbGet('sync',null);   // {url, room, me:'koo'|'lover', lover:'이름'}
+const loverName = ()=>((syncCfg()||{}).lover || '연인');
+const WHO_LABEL = ()=>({koo:'🧸 아기코오', lover:`💙 ${loverName()}`, us:'💑 우리 둘'});
+const WHO_MARK = {koo:'', lover:'💙 ', us:'💑 '};
+let syncES = null, syncState = 'off';     // off | connecting | live | offline | error
+function roomUrl(path){ const c = syncCfg(); return `${c.url.replace(/\/+$/,'')}/rooms/${c.room}/events${path||''}.json`; }
+function normEv(e){ e = Object.assign({}, e); e.skip = e.skip||[]; e.done = e.done||{}; e.rep = Object.assign({freq:'none'}, e.rep||{}); if(!e.rep.days) e.rep.days = []; e.shared = true; return e; }
+function setSyncState(st){
+  if(syncState===st) return;
+  syncState = st;
+  if(current && current.refresh && ['#cal','#plan'].includes(location.hash)) current.refresh();
+}
+function syncRefresh(){
+  clearTimeout(syncRefresh.t);
+  syncRefresh.t = setTimeout(()=>{ if(current && current.refresh && location.hash==='#cal') current.refresh(); }, 150);
+}
+function syncQueue(op){
+  op.ts = Date.now()+Math.random();
+  dbSet('syncQ', [...dbGet('syncQ',[]).filter(x=>x.id!==op.id), op]);
+  syncFlush();
+}
+async function syncFlush(){
+  if(!syncCfg() || syncFlush.busy) return;
+  syncFlush.busy = true;
+  try{
+    let q;
+    while((q = dbGet('syncQ',[])).length){
+      const op = q[0];
+      const res = await fetch(roomUrl('/'+op.id), op.del ? {method:'DELETE'} : {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(op.ev)});
+      if(!res.ok) throw new Error('HTTP '+res.status);
+      dbSet('syncQ', dbGet('syncQ',[]).filter(x=>x.ts!==op.ts));
+    }
+    if(syncES && syncES.readyState===1) setSyncState('live');
+  }catch{ setSyncState(navigator.onLine ? 'error' : 'offline'); }
+  syncFlush.busy = false;
+}
+function syncConnect(){
+  if(syncES){ syncES.close(); syncES = null; }
+  if(!syncCfg()){ setSyncState('off'); return; }
+  if(typeof EventSource==='undefined'){ setSyncState('error'); return; }
+  setSyncState('connecting');
+  const es = new EventSource(roomUrl());
+  syncES = es;
+  const apply = (raw, patch)=>{
+    let msg; try{ msg = JSON.parse(raw); }catch{ return; }
+    if(!msg) return;
+    const pending = new Set(dbGet('syncQ',[]).map(x=>x.id));   // 아직 못 보낸 내 변경이 서버 것보다 최신
+    let map = Object.assign({}, dbGet('sharedEvents',{}));
+    const parts = String(msg.path||'/').split('/').filter(Boolean);
+    if(!parts.length){
+      if(patch){ for(const [k,v] of Object.entries(msg.data||{})) if(!pending.has(k)){ if(v===null) delete map[k]; else map[k] = normEv(v); } }
+      else {
+        const fresh = {};
+        for(const [k,v] of Object.entries(msg.data||{})) if(v) fresh[k] = normEv(v);
+        pending.forEach(k=>{ if(map[k]) fresh[k] = map[k]; else delete fresh[k]; });
+        map = fresh;
+      }
+    } else if(!pending.has(parts[0])){
+      const id = parts[0];
+      if(parts.length===1){ if(msg.data===null) delete map[id]; else map[id] = normEv(patch ? Object.assign({}, map[id], msg.data) : msg.data); }
+      else { fetch(roomUrl('/'+id)).then(r=>r.json()).then(v=>{ const m = Object.assign({}, dbGet('sharedEvents',{})); if(v) m[id] = normEv(v); else delete m[id]; dbSet('sharedEvents', m); syncRefresh(); }).catch(()=>{}); }
+    }
+    dbSet('sharedEvents', map);
+    setSyncState('live');
+    syncRefresh();
+  };
+  es.addEventListener('put', e=>apply(e.data, false));
+  es.addEventListener('patch', e=>apply(e.data, true));
+  es.addEventListener('cancel', ()=>setSyncState('error'));
+  es.onopen = ()=>{ setSyncState('live'); syncFlush(); };
+  es.onerror = ()=>{ if(syncES===es) setSyncState(navigator.onLine ? 'connecting' : 'offline'); };
+}
+window.addEventListener('online', ()=>{ syncFlush(); if(!syncES || syncES.readyState===2) syncConnect(); });
+function joinLink(forWho){
+  const c = syncCfg();
+  return location.href.split('#')[0] + '#join=' + encodeURIComponent(JSON.stringify({u:c.url, r:c.room, me:forWho, l:c.lover||''}));
+}
+function toast(msg){
+  const t = $('div',{cls:'fi',style:{position:'fixed',left:'50%',bottom:'90px',transform:'translateX(-50%)',background:'rgba(20,26,44,.92)',color:'white',padding:'11px 16px',borderRadius:'12px',fontSize:'13px',zIndex:'1000',maxWidth:'86%',textAlign:'center',lineHeight:'1.5'},text:msg});
+  document.body.appendChild(t); setTimeout(()=>t.remove(), 3200);
+}
+
 function occursOn(ev, ds){
   if(ds < ev.date) return false;
   const r = ev.rep || {freq:'none'};
@@ -1796,7 +1924,7 @@ function occursOn(ev, ds){
   }
 }
 function eventsOn(ds){
-  return dbGet('events',[]).filter(e=>occursOn(e,ds))
+  return allEvents().filter(e=>occursOn(e,ds))
     .sort((x,y)=>(x.allDay?'':(x.start||'')).localeCompare(y.allDay?'':(y.start||'')));
 }
 function repText(ev){
@@ -1813,11 +1941,11 @@ function repText(ev){
   return t;
 }
 function toggleDone(id, ds){
-  const evs = dbGet('events',[]), e = evs.find(x=>x.id===id);
-  if(!e) return;
+  const f = findEvent(id); if(!f) return;
+  const e = JSON.parse(JSON.stringify(f));
   e.done = e.done||{};
   if(e.done[ds]) delete e.done[ds]; else e.done[ds] = true;
-  dbSet('events', evs);
+  putEvent(e);
 }
 
 /* 일정 한 줄 (달력·오늘 카드 공용) */
@@ -1828,8 +1956,9 @@ function evRow(ev, ds, onChange, onOpen){
     isTask ? $('button',{style:{width:'24px',height:'24px',flexShrink:'0',borderRadius:'7px',border:`2px solid ${evCol(ev.color)}`,background:done?evCol(ev.color):'transparent',color:'white',fontSize:'13px',fontWeight:'700',cursor:'pointer',padding:'0'},text:done?'✓':'',
       onClick:e=>{ e.stopPropagation(); toggleDone(ev.id, ds); onChange(); }}) : null,
     $('div',{style:{flex:'1',minWidth:'0'}},[
-      $('div',{style:{color:C.ink,fontSize:'14px',fontWeight:'600',textDecoration:done?'line-through':'none',opacity:done?'.55':'1',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'},text:ev.title}),
+      $('div',{style:{color:C.ink,fontSize:'14px',fontWeight:'600',textDecoration:done?'line-through':'none',opacity:done?'.55':'1',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'},text:(WHO_MARK[ev.who]||'')+ev.title}),
       $('div',{style:{color:C.sub,fontSize:'11.5px',marginTop:'1px'},text:[ev.allDay?'하루 종일':`${ev.start}${ev.end?'–'+ev.end:''}`, ev.rep&&ev.rep.freq!=='none'?'🔁 '+repText(ev):''].filter(Boolean).join(' · ')}),
+      ev.contact ? $('div',{style:{color:C.blue,fontSize:'11.5px',marginTop:'2px',fontWeight:'600'},text:`📞 ${ev.contact}`}) : null,
     ]),
   ]);
 }
@@ -1849,7 +1978,8 @@ function openEventEditor(opts){
   const d = {
     title:src.title||'', type:src.type||'event', date:isNew?opts.date:occ,
     allDay:src.allDay!=null?src.allDay:false, start:src.start||'09:00', end:src.end!=null?src.end:'10:00',
-    color:src.color||'teal', memo:src.memo||'',
+    color:src.color||'teal', memo:src.memo||'', contact:src.contact||'',
+    who:src.who||(syncCfg()?syncCfg().me:'koo'), shared:src.shared!=null?src.shared:!!syncCfg(),
     rep:Object.assign({freq:'none',interval:1,days:[],until:''}, JSON.parse(JSON.stringify(src.rep||{}))),
   };
   const overlay = $('div',{style:{position:'fixed',inset:'0',background:'rgba(20,26,44,0.6)',display:'flex',alignItems:'flex-end',justifyContent:'center',zIndex:'900'}});
@@ -1878,6 +2008,22 @@ function openEventEditor(opts){
     const ti = $('input',{value:d.title,placeholder:d.type==='task'?'예: 약 먹기':'예: 상담, 친구 만나기',style:field});
     ti.addEventListener('input',()=>d.title=ti.value);
     box.appendChild(ti);
+    const cfg = syncCfg();
+    if(cfg){
+      box.appendChild(lab('누구 일정?'));
+      box.appendChild(seg(Object.entries(WHO_LABEL()), d.who, k=>{ d.who=k; render(); }));
+      if(d.who===cfg.me){
+        const sh = $('label',{style:{display:'flex',alignItems:'center',gap:'8px',margin:'9px 0 0',color:C.ink,fontSize:'13px',cursor:'pointer'}},[
+          $('input',{type:'checkbox',style:{width:'18px',height:'18px',accentColor:'#5B7FB9'}}), cfg.me==='koo'?`💙 ${loverName()}도 볼 수 있게`:'💙 아기코오도 볼 수 있게']);
+        sh.firstChild.checked = d.shared;
+        sh.firstChild.addEventListener('change',()=>{ d.shared = sh.firstChild.checked; });
+        box.appendChild(sh);
+      } else box.appendChild($('p',{style:{color:C.sub,fontSize:'11.5px',margin:'6px 0 0'},text:'💙 둘 다 보는 일정으로 저장돼.'}));
+      box.appendChild(lab('📞 연락 약속 (있으면 마음이 훨씬 편해져)'));
+      const ci = $('input',{value:d.contact,placeholder:'예: 끝나면 10시에 전화할게',style:field});
+      ci.addEventListener('input',()=>d.contact=ci.value);
+      box.appendChild(ci);
+    }
     box.appendChild(lab(repeating?'날짜 (지금 고르는 회차)':'날짜'));
     const di = $('input',{type:'date',value:d.date,style:field});
     di.addEventListener('change',()=>{ if(di.value) d.date=di.value; });
@@ -1935,41 +2081,39 @@ function openEventEditor(opts){
     }}));
     if(!isNew) box.appendChild($('button',{style:{width:'100%',padding:'12px',marginTop:'8px',background:'transparent',border:`1.5px solid ${C.coral}`,borderRadius:'13px',color:C.coral,fontWeight:'700',fontSize:'13.5px',cursor:'pointer'},text:'삭제',onClick:()=>{
       if(repeating) askScope('delete');
-      else if(confirm(`"${src.title}" 일정을 지울까?`)){ dbSet('events',dbGet('events',[]).filter(x=>x.id!==src.id)); close(); }
+      else if(confirm(`"${src.title}" 일정을 지울까?`)){ dropEvent(src); close(); }
     }}));
   }
   function clean(){
     const rep = d.rep.freq==='none' ? {freq:'none'} : {freq:d.rep.freq, interval:+d.rep.interval||1, days:d.rep.freq==='weekly'?d.rep.days.slice():[], until:d.rep.until||''};
-    return {title:d.title.trim(), type:d.type, date:d.date, allDay:d.allDay, start:d.allDay?'':d.start, end:d.allDay?'':d.end, color:d.color, memo:d.memo.trim(), rep};
+    const cfg = syncCfg();
+    const shared = !!cfg && (d.who!==cfg.me || d.shared);
+    return {title:d.title.trim(), type:d.type, date:d.date, allDay:d.allDay, start:d.allDay?'':d.start, end:d.allDay?'':d.end, color:d.color, memo:d.memo.trim(), rep,
+      who:d.who, shared, contact:d.contact.trim(), by:cfg?cfg.me:'koo'};
   }
   // scope: new(새로 만들기·반복 아닌 것 고치기) / this(이 회차만) / following(이 회차부터) / all(전체)
   function commit(scope){
-    const evs = dbGet('events',[]), data = clean();
-    const nid = Date.now()+Math.floor(Math.random()*1000);
-    if(isNew){ evs.push(Object.assign({id:nid, skip:[], done:{}}, data)); }
-    else {
-      const s = evs.find(x=>x.id===src.id); if(!s) return;
-      if(scope==='new'){ Object.assign(s, data); }
-      else if(scope==='this'){
-        s.skip = [...(s.skip||[]), occ];
-        evs.push(Object.assign({id:nid, skip:[], done:(s.done&&s.done[occ])?{[data.date]:true}:{}}, data, {rep:{freq:'none'}}));
-      } else if(scope==='following' && occ!==s.date){
-        s.rep.until = addDays(occ,-1);
-        evs.push(Object.assign({id:nid, skip:[], done:{}}, data));
-      } else {
-        data.date = addDays(s.date, dayNum(data.date)-dayNum(occ));
-        Object.assign(s, data);
-      }
+    const data = clean();
+    if(isNew){ putEvent(Object.assign({id:newEvId(), skip:[], done:{}}, data)); return; }
+    const s = JSON.parse(JSON.stringify(findEvent(src.id)||src));
+    const moved = !!s.shared !== !!data.shared;   // 내 일정 ↔ 같이 보는 일정으로 옮김
+    if(scope==='this'){
+      s.skip = [...(s.skip||[]), occ]; putEvent(s);
+      putEvent(Object.assign({id:newEvId(), skip:[], done:(s.done&&s.done[occ])?{[data.date]:true}:{}}, data, {rep:{freq:'none'}}));
+    } else if(scope==='following' && occ!==s.date){
+      s.rep.until = addDays(occ,-1); putEvent(s);
+      putEvent(Object.assign({id:newEvId(), skip:[], done:{}}, data));
+    } else {
+      if(scope!=='new') data.date = addDays(s.date, dayNum(data.date)-dayNum(occ));
+      if(moved) dropEvent(src);
+      putEvent(Object.assign(s, data));
     }
-    dbSet('events', evs);
   }
   function remove(scope){
-    let evs = dbGet('events',[]);
-    const s = evs.find(x=>x.id===src.id); if(!s) return;
-    if(scope==='this') s.skip = [...(s.skip||[]), occ];
-    else if(scope==='following' && occ!==s.date) s.rep.until = addDays(occ,-1);
-    else evs = evs.filter(x=>x.id!==src.id);
-    dbSet('events', evs);
+    const s = JSON.parse(JSON.stringify(findEvent(src.id)||src));
+    if(scope==='this'){ s.skip = [...(s.skip||[]), occ]; putEvent(s); }
+    else if(scope==='following' && occ!==s.date){ s.rep.until = addDays(occ,-1); putEvent(s); }
+    else dropEvent(s);
   }
   function askScope(kind){
     box.innerHTML = '';
@@ -1984,9 +2128,88 @@ function openEventEditor(opts){
   if(isNew) setTimeout(()=>{ const t=box.querySelector('input:not([type])'); if(t) t.focus(); },50);
 }
 
+/* 💑 같이 쓰는 일정 연결 카드 */
+const SYNC_RULES = `{
+  "rules": {
+    "rooms": {
+      "$room": {
+        ".read": "$room.length >= 20",
+        ".write": "$room.length >= 20"
+      }
+    }
+  }
+}`;
+let syncHelpOpen = false;
+function SyncCard(onChange){
+  const c = syncCfg();
+  const box = $('div',{style:{background:C.blueBg,borderRadius:'17px',padding:'15px 16px',marginTop:'14px'}});
+  box.appendChild($('p',{style:{color:C.ink,fontSize:'14.5px',fontWeight:'700',margin:'0 0 2px'},text:'💑 연인이랑 같이 쓰는 일정'}));
+  const btn = (t,bg,col,fn,bd)=>$('button',{cls:'btn',style:{width:'100%',padding:'12px',marginTop:'8px',background:bg,color:col,border:bd||'none',borderRadius:'12px',fontWeight:'700',fontSize:'13.5px',cursor:'pointer'},text:t,onClick:fn});
+  if(c){
+    const st = {live:['🟢','연결됨. 둘 중 누가 적어도 바로 보여.'],connecting:['🟡','연결하는 중…'],offline:['⚪','인터넷이 끊겼어. 다시 연결되면 자동으로 맞춰져.'],error:['🔴','연결이 안 돼. 주소나 규칙을 확인해줘.'],off:['⚪','꺼져 있어']}[syncState]||['⚪',''];
+    const q = dbGet('syncQ',[]).length;
+    box.appendChild($('p',{style:{color:C.sub,fontSize:'12px',lineHeight:'1.6',margin:'0 0 4px'},text:`${st[0]} ${st[1]}${q?` (보낼 변경 ${q}개 대기 중)`:''}`}));
+    box.appendChild($('p',{style:{color:C.ink,fontSize:'12.5px',margin:'0'},text:`이 폰: ${c.me==='koo'?'🧸 아기코오 폰':`💙 ${loverName()} 폰`} · 같이 보는 일정 ${Object.keys(dbGet('sharedEvents',{})).length}개`}));
+    const other = c.me==='koo'?'lover':'koo';
+    box.appendChild(btn(`💌 ${other==='lover'?loverName():'아기코오'} 폰 연결 링크 보내기`,C.blue,'white',()=>{
+      const url = joinLink(other);
+      if(navigator.share){ navigator.share({title:'마음 파도 · 같이 쓰는 일정',url}).catch(()=>{}); return; }
+      (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(()=>toast('연결 링크 복사했어. 메신저로 보내줘.')).catch(()=>prompt('이 링크를 보내줘:', url));
+    }));
+    box.appendChild($('p',{style:{color:C.sub,fontSize:'11px',lineHeight:'1.6',margin:'8px 0 0'},text:'이 링크를 가진 사람은 같이 보는 일정을 보고 고칠 수 있어. 둘 말고는 보내지 마.'}));
+    box.appendChild(btn('연결 끊기',C.white,C.sub,()=>{
+      if(!confirm('이 폰에서 같이 쓰는 일정 연결을 끊을까? 서버에 있는 일정은 그대로 남고, 다시 링크로 연결할 수 있어.')) return;
+      if(syncES){ syncES.close(); syncES = null; }
+      dbSet('sync',null); dbSet('sharedEvents',{}); dbSet('syncQ',[]); setSyncState('off'); onChange();
+    },`1.5px solid ${C.line}`));
+    return box;
+  }
+  box.appendChild($('p',{style:{color:C.sub,fontSize:'12px',lineHeight:'1.6',margin:'0 0 10px'},text:'연인 일정이랑 우리 약속을 같이 적어두면, 불안할 때 상상 대신 "진짜 정보"를 볼 수 있어. 연결 링크를 받았으면 그 링크만 열면 돼.'}));
+  if(!syncHelpOpen){
+    box.appendChild(btn('처음 만드는 사람: 연결 만들기',C.blue,'white',()=>{ syncHelpOpen = true; onChange(); }));
+    return box;
+  }
+  const step = (n,t)=>$('p',{style:{color:C.ink,fontSize:'12.5px',lineHeight:'1.65',margin:'0 0 6px'},text:`${n}. ${t}`});
+  box.appendChild($('div',{cls:'fi',style:{background:C.white,borderRadius:'12px',padding:'12px 13px',marginBottom:'10px'}},[
+    $('p',{style:{color:C.blue,fontSize:'12px',fontWeight:'700',margin:'0 0 8px'},text:'무료 동기화 서버 준비 (한 번만, 10분)'}),
+    step(1,'console.firebase.google.com 에서 구글 계정으로 로그인 → "프로젝트 만들기" (애널리틱스는 꺼도 돼)'),
+    step(2,'왼쪽 메뉴 빌드 → Realtime Database → "데이터베이스 만들기" → 위치는 싱가포르(asia-southeast1) → "잠금 모드로 시작"'),
+    step(3,'"규칙" 탭에 아래 내용을 통째로 붙여넣고 "게시"'),
+    $('pre',{style:{background:C.bg,borderRadius:'9px',padding:'9px 10px',fontSize:'11px',color:C.ink,overflowX:'auto',margin:'0 0 6px'},text:SYNC_RULES}),
+    $('button',{style:{background:'none',border:`1px solid ${C.line}`,borderRadius:'8px',padding:'5px 10px',fontSize:'11.5px',color:C.blue,cursor:'pointer',marginBottom:'8px'},text:'규칙 복사',
+      onClick:()=>{ (navigator.clipboard?navigator.clipboard.writeText(SYNC_RULES):Promise.reject()).then(()=>toast('규칙 복사했어')).catch(()=>prompt('복사해줘:',SYNC_RULES)); }}),
+    step(4,'"데이터" 탭 맨 위의 주소(https://…firebasedatabase.app)를 복사해서 아래에 붙여넣기'),
+  ]));
+  const field = {width:'100%',border:`1.5px solid ${C.line}`,background:C.white,borderRadius:'11px',padding:'10px 12px',fontSize:'13px',color:C.ink,outline:'none',marginBottom:'8px'};
+  const ui = $('input',{placeholder:'https://○○○-default-rtdb.asia-southeast1.firebasedatabase.app',style:field});
+  const ni = $('input',{placeholder:'연인 이름 (예: 상준)',style:field});
+  let me = 'koo';
+  const who = $('div',{style:{display:'flex',gap:'6px',marginBottom:'4px'}});
+  const drawWho = ()=>{ who.innerHTML=''; [['koo','🧸 이건 아기코오 폰'],['lover','💙 이건 연인 폰']].forEach(([k,l])=>who.appendChild($('button',{style:{flex:'1',padding:'9px 4px',background:me===k?C.blue:C.white,color:me===k?'white':C.sub,border:`1.5px solid ${me===k?C.blue:C.line}`,borderRadius:'10px',fontWeight:'700',fontSize:'12px',cursor:'pointer'},text:l,onClick:()=>{ me=k; drawWho(); }}))); };
+  drawWho();
+  const msg = $('p',{style:{color:C.coral,fontSize:'12px',margin:'6px 0 0',display:'none'}});
+  box.appendChild(ui); box.appendChild(ni); box.appendChild(who); box.appendChild(msg);
+  box.appendChild(btn('우리 방 만들고 연결하기',C.blue,'white',async ()=>{
+    const url = ui.value.trim().replace(/\/+$/,'');
+    const fail = t=>{ msg.textContent = t; msg.style.display = 'block'; };
+    if(!/^https?:\/\/[^\s/]+$/.test(url)) return fail('주소를 그대로 붙여넣어줘. https:// 로 시작하고 끝에 / 뒤로 다른 글자가 없어야 해.');
+    const room = Array.from(crypto.getRandomValues(new Uint8Array(24)), b=>(b%36).toString(36)).join('');
+    try{
+      const r = await fetch(`${url}/rooms/${room}/events.json`);
+      if(!r.ok) return fail(r.status===401||r.status===403 ? '서버가 막고 있어. 3번 규칙을 붙여넣고 "게시"했는지 확인해줘.' : `서버 응답이 이상해 (${r.status}). 주소를 다시 확인해줘.`);
+    }catch{ return fail('서버에 연결이 안 돼. 주소랑 인터넷을 확인해줘.'); }
+    dbSet('sync',{url, room, me, lover:ni.value.trim()});
+    // 이미 있는 내 일정은 그대로 이 폰에만 두고, 새 일정부터 같이 보기
+    syncHelpOpen = false; syncConnect(); onChange();
+    toast('연결됐어! 이제 "연결 링크 보내기"로 상대 폰도 연결해줘.');
+  }));
+  box.appendChild($('button',{style:{width:'100%',padding:'9px',marginTop:'4px',background:'transparent',border:'none',color:C.sub,fontSize:'12px',cursor:'pointer'},text:'닫기',onClick:()=>{ syncHelpOpen=false; onChange(); }}));
+  return box;
+}
+
 /* 폰 캘린더로 내보내기 (.ics): 폰 캘린더 알림을 쓸 수 있게 */
 function exportIcs(){
-  const evs = dbGet('events',[]);
+  const evs = allEvents();
   if(!evs.length){ alert('아직 내보낼 일정이 없어.'); return; }
   const esc2 = t=>String(t||'').replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\n/g,'\\n');
   const dt = (ds,tm)=>ds.replace(/-/g,'')+(tm?'T'+tm.replace(':','')+'00':'');
@@ -2063,7 +2286,7 @@ function CalTab(goTab){
       cell.appendChild($('div',{style:{textAlign:'center',marginBottom:'2px'}},[$('span',{style:{display:'inline-block',minWidth:'20px',lineHeight:'20px',borderRadius:'10px',fontSize:'11.5px',fontWeight:isToday?'700':'500',background:isToday?C.teal:'transparent',color:isToday?'white':(dd.getDay()===0?C.coral:dd.getDay()===6?C.blue:C.ink)},text:String(dd.getDate())})]));
       evs.slice(0,2).forEach(ev=>{
         const done = ev.type==='task' && ev.done && ev.done[ds];
-        cell.appendChild($('div',{style:{background:evBg(ev.color),color:evCol(ev.color),fontSize:'9.5px',fontWeight:'600',borderRadius:'4px',padding:'1px 3px',marginBottom:'2px',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis',textDecoration:done?'line-through':'none'},text:(ev.type==='task'?(done?'✓':'☐'):'')+ev.title}));
+        cell.appendChild($('div',{style:{background:evBg(ev.color),color:evCol(ev.color),fontSize:'9.5px',fontWeight:'600',borderRadius:'4px',padding:'1px 3px',marginBottom:'2px',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis',textDecoration:done?'line-through':'none'},text:(ev.type==='task'?(done?'✓':'☐'):'')+(WHO_MARK[ev.who]||'')+ev.title}));
       });
       if(evs.length>2) cell.appendChild($('div',{style:{fontSize:'9.5px',color:C.sub,textAlign:'center'},text:`+${evs.length-2}`}));
       body.appendChild(cell);
@@ -2140,6 +2363,7 @@ function CalTab(goTab){
       $('button',{cls:'btn',style:{flex:'1',padding:'11px',background:C.white,border:`1.5px solid ${C.line}`,borderRadius:'12px',color:C.ink,fontWeight:'700',fontSize:'12.5px',cursor:'pointer'},text:'📤 폰 캘린더로 내보내기',onClick:exportIcs}),
     ]));
     wrap.appendChild($('p',{style:{color:C.sub,fontSize:'11px',lineHeight:'1.6',margin:'8px 4px 0'},text:'달력에서 날짜를 한 번 누르면 고르고, 한 번 더 누르면 새 일정이야. 알림이 필요하면 내보내기로 폰 기본 캘린더에 넣어줘 (시간 있는 일정은 10분 전 알림).'}));
+    wrap.appendChild(SyncCard(render));
   }
   render();
   wrap.refresh = render;
@@ -2162,11 +2386,103 @@ function TodayCard(goTab){
   return box;
 }
 
+/* ═══════ 이럴 땐: 상황별 흐름 ═══════
+   꼬옥 안아주기 → 지금 드는 생각 → 사실 vs 상상 → (같이 쓰는 일정의 진짜 정보) → 어디가 아파서(스키마·결핍)
+   → 괜찮아 → 지금 할 것 → 연인한테 할 말 → (아기코오 차례) → 끝 */
+function evidenceText(){
+  const today = ymd(new Date()), d = new Date(), nowHM = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  const tm = e=>e.allDay ? '하루 종일' : `${e.start}${e.end?'–'+e.end:''}`;
+  const lv = eventsOn(today).filter(e=>e.who==='lover');
+  let us = null;
+  for(let i=0;i<30 && !us;i++){
+    const ds = addDays(today,i);
+    const f = eventsOn(ds).find(e=>e.who==='us' && (i>0 || e.allDay || !e.start || e.start>=nowHM));
+    if(f) us = {ds, e:f};
+  }
+  if(!lv.length && !us) return '';
+  let t = '상상 말고, 우리 일정에 적힌 진짜 정보야~\n\n';
+  if(lv.length) t += `💙 오늘 ${loverName()}\n` + lv.map(e=>`· ${tm(e)} ${e.title}${e.contact?`\n  📞 ${e.contact}`:''}`).join('\n') + '\n\n';
+  if(us) t += `💑 다음 우리 약속\n· ${us.ds===today?'오늘':fmtDay(us.ds)} ${tm(us.e)} ${us.e.title}\n\n`;
+  return t + '이게 지금 확인할 수 있는 사실이야.';
+}
+const EVIDENCE_STEP = { when:()=>!!evidenceText(), t:()=>evidenceText(), btn:'확인했어' };
+
+function situationFlow(x){
+  return { e:x.e, title:x.title, color:C.blue, bg:C.blueBg,
+    steps:[
+      {t:x.hug, btn:'응…'},
+      {t:`지금 머릿속에 이런 생각 들지?\n\n💭 ${x.thoughts.join('\n💭 ')}\n\n밤이거나 피곤하면 이 생각이 두 배로 커져.\n적어보면 조금 작아져.`,
+       input:{key:'thoughts', list:true, ph:'지금 드는 생각 그대로 적어봐'}, btn:'이런 생각이야', skip:'그냥 넘어갈래'},
+      {t:`같이 나눠보자~\n\n📌 사실 (진짜 일어난 일)\n· ${x.facts.join('\n· ')}\n\n☁️ 상상 (아픈 마음이 덧붙인 이야기)\n· ${x.imagine.join('\n· ')}\n\n상상은 아직 일어나지 않은 일이야.`, btn:'응'},
+      EVIDENCE_STEP,
+      PROMISE_STEP,
+      {t:`그럼 왜 이렇게까지 아플까?\n\n${x.pain}\n\n아픈 건 지금 이 일이 아니라,\n그때 채워지지 못한\n"${x.need}" 자리야.`, btn:'그랬구나'},
+      {t:x.okay, btn:'응'},
+      {t:`지금 할 수 있는 것~\n\n1️⃣ ${x.todo[0]}\n\n2️⃣ ${x.todo[1]}\n\n3️⃣ ${x.todo[2]}`, btn:'해볼게'},
+      {t:`나한테는 이렇게 말해줘~\n\n"${x.say}"\n\n화로 말하면 내가 방어하게 되고,\n이렇게 말하면 내가 바로 안아줄 수 있어.`, btn:'알겠어'},
+      {t:'여기까지 온 거, 아기코오가 운전대 잡은 거야.\n\n불안은 진짜였지만,\n상상은 사실이 아니었어.\n\n오늘도 정말 잘했어~', btn:'끝내기', done:true},
+    ]};
+}
+
+const SITUATIONS = [
+  {cat:'⏰ 약속·시간', id:'postpone', e:'📅', title:'약속을 미루거나 취소했어', sub:'"나는 뒷전이야"가 올라올 때',
+   hug:'울 아기코오, 기다렸던 약속이 미뤄져서\n많이 속상했지.\n\n일단 이리 와. 꼬옥 안아줄게.\n지금 속상한 건 당연한 거야.',
+   thoughts:['나보다 다른 게 더 중요하구나','이제 내가 귀찮아졌나 봐','이러다 결국 떠나겠지'],
+   facts:['약속 날짜가 바뀌었다','미룬 이유가 있었다 (말해줬다면)'],
+   imagine:['나를 덜 사랑한다','곧 떠날 거다','나는 우선순위가 아니다'],
+   pain:'어릴 때 기다렸는데 오지 않았던 순간들,\n약속이 쉽게 깨지던 기억이 있으면\n뇌는 "미뤄짐 = 버려짐"으로 배워.\n\n그래서 날짜 하나 바뀐 게\n관계가 끝나는 것처럼 아픈 거야.\n🌊 버려짐 스키마가 울리고 있어.',
+   need:'믿고 기다려도 되는 사랑',
+   okay:'약속이 미뤄진 거지,\n우리가 미뤄진 게 아니야.\n\n나는 여기 있어.\n다음 약속 날짜, 같이 정하자.',
+   todo:['새 약속 날짜를 같이 정해서 일정에 넣기 (💑 우리 둘)','비는 시간은 나를 위해 쓰기 (작은 도전: 나만을 위한 30분)','서운함은 화 대신 말로 (다음 화면에 문장 있어)'],
+   say:'약속 미뤄져서 많이 서운했어. 다음에 언제 볼지 지금 정해주면 안심될 것 같아.'},
+  {cat:'⏰ 약속·시간', id:'friends', e:'🍻', title:'친구 만나러·회식 간대', sub:'"나 말고 다른 데가 더 좋은가 봐"',
+   hug:'울 아기코오, 나 없이 혼자 있는 저녁이\n벌써 길게 느껴지지.\n\n괜찮아, 이리 와. 꼬옥.\n허전한 마음 먼저 안아줄게.',
+   thoughts:['나랑 있는 것보다 친구가 더 재밌나 봐','거기서 다른 사람 만나면 어떡해','연락 없으면 나 잊어버린 거야'],
+   facts:['친구 모임(회식)에 갔다','끝나는 시간이 있다 (일정에 적혀 있으면 확인)'],
+   imagine:['나보다 그 사람들이 더 좋다','거기서 나를 잊는다','안 돌아올 수도 있다'],
+   pain:'사랑하는 사람이 눈앞에 없으면\n뇌는 "안 보임 = 사라짐"으로 느낄 때가 있어.\n어릴 때 혼자 남겨진 시간이 길었다면 더 그래.\n\n"내가 부족해서 다른 데 가는 거야"는\n🫙 정서적 결핍 스키마의 목소리야.',
+   need:'떨어져 있어도 이어져 있다는 믿음',
+   okay:'친구 만나는 건 나를 덜 사랑해서가 아니야.\n나도 숨 좀 쉬고 와야\n울 아기코오한테 더 잘할 수 있어.\n\n다녀오면 나는 다시 여기 있어.',
+   todo:['끝나는 시간이랑 "몇 시에 연락할게"를 일정에 적어달라고 하기','그 전엔 확인 대신 기다림 사다리 한 칸 (파도 탭)','나도 내 저녁 계획 하나 (영화, 목욕, 친구랑 통화)'],
+   say:'재밌게 놀다 와! 대신 끝나면 "끝났어" 한 줄만 보내줘. 그거면 나 안심돼.'},
+  {cat:'⏰ 약속·시간', id:'alone', e:'🚪', title:'혼자 있고 싶대', sub:'"내가 뭘 잘못했나" 무서울 때',
+   hug:'울 아기코오, "혼자 있고 싶어"라는 말이\n문 닫히는 소리처럼 들렸지.\n\n많이 무서웠겠다.\n이리 와, 꼬옥 안아줄게.',
+   thoughts:['내가 뭘 잘못했나 봐','나한테 질린 거야','이게 헤어지는 시작이야'],
+   facts:['혼자 쉬는 시간이 필요하다고 했다','언제까지인지, 왜인지 말했다 (말해줬다면)'],
+   imagine:['나 때문이다','나를 싫어하게 됐다','이대로 멀어진다'],
+   pain:'혼자 있는 시간은 누구에게나 필요한 충전이야.\n그런데 어릴 때 사랑이 침묵이나 거리로\n사라졌던 경험이 있으면,\n잠깐의 거리도 이별처럼 느껴져.\n\n🌊 버려짐 스키마에\n🪞 "내가 잘못해서"라는 결함 스키마가\n같이 울리는 순간이야.',
+   need:'거리가 생겨도 사랑은 그대로라는 확신',
+   okay:'혼자 있는 시간은 나를 채우는 시간이지,\n울 아기코오를 비우는 시간이 아니야.\n\n충전하고 돌아오면\n더 다정하게 안아줄게.',
+   todo:['"언제쯤 다시 얘기할 수 있을지"만 물어보기 (이유는 캐묻지 않기)','기다리는 동안 아기아기코오 안아주기나 편지 쓰기','우리 둘의 약속 다시 읽기 (내 계획 탭)'],
+   say:'응, 쉬고 와. 내가 불안해서 그런데, 언제쯤 다시 연락할 수 있을지만 알려줄래?'},
+  {cat:'⏰ 약속·시간', id:'tired', e:'😴', title:'피곤하다고 일찍 잔대·통화를 짧게 끊었어', sub:'"나한테 관심 없어"가 올라올 때',
+   hug:'울 아기코오, 더 얘기하고 싶었는데\n대화가 일찍 끝나서 허전했지.\n\n그 허전함, 내가 먼저 꼬옥 안아줄게.',
+   thoughts:['나랑 얘기하기 싫은가 봐','예전엔 안 그랬는데 식었어','나는 짐이야'],
+   facts:['피곤하다고 했다','대화가 평소보다 짧았다'],
+   imagine:['관심이 식었다','나를 피한다','나는 부담스러운 존재다'],
+   pain:'몸이 지친 것과 마음이 식은 건\n전혀 다른 거야.\n그런데 🫙 정서적 결핍 스키마가 있으면\n"충분히 못 받음 = 사랑 못 받음"으로 이어져.\n\n특히 밤엔 감정이 두 배라서\n작은 허전함도 큰 거절처럼 느껴져.',
+   need:'내가 짐이 아니라 소중한 사람이라는 느낌',
+   okay:'피곤한 건 내 몸이지,\n울 아기코오를 향한 마음이 아니야.\n\n내일 아침엔 내가 먼저 연락할게.\n푹 자고 만나자.',
+   todo:['"내일 아침에 얘기하자"처럼 다음 대화 시간 정하기','하고 싶던 말은 메모에 적어두기 (내일 꺼내기)','나도 일찍 자기. 밤의 생각은 아침에 다시 보기'],
+   say:'피곤하구나, 푹 자! 대신 내일 아침에 "잘 잤어" 한마디 해줘. 그럼 나도 편하게 잘 수 있어.'},
+  {cat:'⏰ 약속·시간', id:'late', e:'⏰', title:'약속 시간에 늦어·연락 없이 늦어', sub:'"무시당했어" 또는 "무슨 일 생겼어"',
+   hug:'울 아기코오, 기다리는 동안\n머릿속이 정말 시끄러웠지.\n\n괜찮아, 이리 와.\n일단 꼬옥 안고 숨부터 같이 쉬자.',
+   thoughts:['나를 무시하는 거야','나한테는 신경 안 써','혹시 사고 났으면 어떡해'],
+   facts:['약속 시간이 지났다','아직 연락이 없다 (또는 늦는다고 했다)'],
+   imagine:['나를 무시한다','나는 중요하지 않다','큰일이 났다'],
+   pain:'기다림은 뇌에게 "불확실함"이고,\n뇌는 불확실함을 제일 나쁜 이야기로 채워.\n기다려도 안 오던 경험이 있으면\n더 빨리, 더 크게.\n\n"무시당했어"는 🪞 결함 스키마,\n"큰일 났어"는 불안이 만든 상상이야.',
+   need:'기다려도 안전하다는 경험',
+   okay:'늦는 건 시간이 꼬인 거지,\n울 아기코오가 덜 중요한 게 아니야.\n\n나 가고 있어.\n조금만 기다려줘.',
+   todo:['연락은 딱 한 번만: "어디쯤이야?" (여러 번 재촉하면 내가 더 불안해져)','그 다음은 기다림 사다리 10분 (파도 탭)','만나면 화 대신 "기다리면서 무서웠어"라고 말하기'],
+   say:'기다리면서 좀 무서웠어. 다음엔 늦을 것 같으면 미리 한 줄만 보내줘.'},
+];
+SITUATIONS.forEach(x=>{ QUICK_FLOWS['sit_'+x.id] = situationFlow(x); });
+
 /* ═══════ 앱 셸 ═══════ */
 const TABS = [
   {id:'now',label:'지금',e:'🧡',make:goTab=>NowTab(goTab)},
   {id:'mode',label:'내 모드',e:'🧭',make:goTab=>ModeTab(goTab)},
-  {id:'why',label:'왜 이럴까',e:'💡',make:goTab=>WhyTab(goTab)},
+  {id:'why',label:'이럴 땐',e:'🫂',make:goTab=>WhyTab(goTab)},
   {id:'wave',label:'파도',e:'🌊',make:()=>WaveTab()},
   {id:'cal',label:'일정',e:'📅',make:goTab=>CalTab(goTab)},
   {id:'plan',label:'내 계획',e:'🗺️',make:goTab=>PlanTab(goTab)},
@@ -2201,6 +2517,19 @@ function goTab(id){
   try{ history.replaceState(null,'','#'+t.id); }catch{}
 }
 
+// 같이 쓰는 일정 연결 링크(#join=…)로 열었을 때
+if(location.hash.startsWith('#join=')){
+  try{
+    const j = JSON.parse(decodeURIComponent(location.hash.slice(6)));
+    if(j.u && j.r && j.r.length>=20){
+      dbSet('sync',{url:j.u, room:j.r, me:j.me==='lover'?'lover':'koo', lover:j.l||''});
+      if(j.me==='lover') dbSet('onboarded',true);   // 연인 폰엔 아기코오용 첫 안내를 안 띄움
+      setTimeout(()=>toast('같이 쓰는 일정에 연결됐어 💑'), 500);
+    }
+  }catch{}
+  try{ history.replaceState(null,'','#cal'); }catch{}
+}
+syncConnect();
 goTab((location.hash||'#now').slice(1));
 
 // 처음 열었을 때 한 번만 안내 (연인 모드로 연 경우는 제외)
